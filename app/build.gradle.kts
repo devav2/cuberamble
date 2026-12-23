@@ -12,8 +12,8 @@ android {
         applicationId = "com.cuberamble.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "2.6"
+        versionCode = 11
+        versionName = "2.6.1"
     }
 
     compileOptions {

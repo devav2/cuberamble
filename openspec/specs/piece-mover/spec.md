@@ -32,4 +32,4 @@ each centre spot's colour without tying it to one centre piece.
 #### Scenario: 4×4 centres keep their colour
 - **WHEN** a 4×4 route keeps finished pieces
 - **THEN** every finished centre spot shows the same colour afterwards
-- **Test:** `FixesTest.fourByFourKeepsCentreColours`
+- **Test:** `FixesTest.fourByFourKeepsCentreColours`, `FixesTest.keptCountIncludesFourByFourCentres`

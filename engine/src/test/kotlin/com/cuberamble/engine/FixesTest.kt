@@ -149,4 +149,46 @@ class FixesTest {
         assertEquals(a.hashCode(), b.hashCode())
         assertNotEquals(a, b.copy(piece = intArrayOf(3, 2, 1)))
     }
+    /** "Fix it for me" on a 2×2 or 4×4 never reads 3×3 centre positions (it used to crash on a 2×2). */
+    @Test
+    fun repairWorksOnEveryCubeSize() {
+        for (n in listOf(2, 4)) {
+            val cube = Cube.solved(n, Cube.SCAN_FRAME)
+            assertTrue("$n×$n", PieceResolver.repair(cube).valid)
+        }
+    }
+
+    /** Two 3×3 centres swapped into a way no real cube can sit are not locked in, so repair can mend them. */
+    @Test
+    fun repairFixesSwappedCentres() {
+        assertEquals(24, PieceResolver.realCentres.size)
+        val cube = Cube.solved(3, Cube.SCAN_FRAME)
+        val faces = Face.entries.associateWith { f -> cube.faceColours(f).toMutableList() }
+        val u = faces.getValue(Face.U)[4]
+        faces.getValue(Face.U)[4] = faces.getValue(Face.F)[4]
+        faces.getValue(Face.F)[4] = u
+        val swapped = (0 until 6).map { f -> faces.getValue(Face.entries[f])[4] }
+        assertEquals(6, swapped.toSet().size)
+        assertFalse(swapped in PieceResolver.realCentres)
+        val result = PieceResolver.repair(Cube.of(3, faces))
+        assertTrue(result.valid)
+        assertTrue(Face.entries.map { result.faces.getValue(it)[4] } in PieceResolver.realCentres)
+    }
+
+    /** On a 4×4, finished centres count towards "finished pieces stay put". */
+    @Test
+    fun keptCountIncludesFourByFourCentres() {
+        val cube = Cube.solved(4, Cube.SCAN_FRAME).apply(parseMoves("R"))
+        val home = Cube.solved(4, Cube.SCAN_FRAME)
+        val a = (0 until 96).first { PieceMover.movable(4, it) && cube.colourAt(it) != home.colourAt(it) }
+        val target = (0 until 96).first { PieceMover.canReach(4, a, it) && home.colourAt(it) == cube.colourAt(a) }
+        val skip = (PieceMover.pieceOf(4, a) + PieceMover.pieceOf(4, target)).toSet()
+        val centres = PieceMover.centresInPlace(cube, skip).size
+        assertTrue(centres > 0)
+        val plan = PieceMover.plan(cube, listOf(PieceGoal(a, target)), keep = true)
+        if (plan is MovePlan.Found) {
+            assertTrue(plan.kept >= centres)
+            assertTrue(plan.keptPieces >= centres)
+        }
+    }
 }

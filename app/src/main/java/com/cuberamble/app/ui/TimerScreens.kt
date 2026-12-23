@@ -435,14 +435,20 @@ fun ScrambleGuideScreen(model: AppModel) {
                 PrimaryButton("Start inspection", { model.inspectOnReturn = true; model.back() }, Modifier.weight(1f))
             } else {
                 PrimaryButton("I made this turn", {
-                    if (turning == null) scope.launch {
+                    if (turning == null) {
+                        // Set before launching, so a second tap in the same frame can't start another turn.
                         val m = moves[step]
                         turning = m
-                        spin.snapTo(0f)
-                        spin.animateTo(1f, tween(model.pace.turnMs, easing = FastOutSlowInEasing))
-                        step += 1
-                        turning = null
-                        spin.snapTo(0f)
+                        scope.launch {
+                            try {
+                                spin.snapTo(0f)
+                                spin.animateTo(1f, tween(model.pace.turnMs, easing = FastOutSlowInEasing))
+                                step += 1
+                            } finally {
+                                turning = null
+                            }
+                            spin.snapTo(0f)
+                        }
                     }
                 }, Modifier.weight(1f))
             }

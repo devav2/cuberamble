@@ -1,5 +1,7 @@
 package com.cuberamble.app.ui
 
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.animateColorAsState
@@ -72,11 +74,18 @@ fun SolutionScreen(model: AppModel) {
     val cube = remember(plan, step) { plan.start.copy().apply(moves.take(step)) }
     val next = moves.getOrNull(step)
 
-    suspend fun advance() {
-        val m = moves.getOrNull(step) ?: return
+    // Claim the next move at once, before any coroutine runs, so a second tap in the same frame
+    // (or Play during a Next turn) sees a turn under way and doesn't start another.
+    fun claim(): Move? {
+        if (turning != null) return null
+        val m = moves.getOrNull(step) ?: return null
+        turning = m
+        return m
+    }
+
+    suspend fun advance(m: Move) {
         waiting = false
         try {
-            turning = m
             spin.snapTo(0f)
             spin.animateTo(1f, tween(model.pace.turnMs, easing = FastOutSlowInEasing))
             step += 1
@@ -91,8 +100,11 @@ fun SolutionScreen(model: AppModel) {
     LaunchedEffect(playing) {
         while (playing && step < total) {
             delay(model.pace.lookMs)
-            if (!playing) break
-            advance()
+            // A turn started with Next may still be running: let it finish first.
+            snapshotFlow { turning }.first { it == null }
+            if (!playing || step >= total) break
+            val m = claim() ?: break
+            advance(m)
             if (model.waitForMe) break
             delay(model.pace.settleMs)
         }
@@ -199,7 +211,7 @@ fun SolutionScreen(model: AppModel) {
                     }
                 }
                 QuietButton(Glyph.Forward, "Next move", lit = waiting) {
-                    if (turning == null && !done) { playing = false; scope.launch { advance() } }
+                    if (!done) { playing = false; claim()?.let { m -> scope.launch { advance(m) } } }
                 }
             }
         }

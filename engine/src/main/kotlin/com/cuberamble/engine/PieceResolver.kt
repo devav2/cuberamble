@@ -128,11 +128,37 @@ object PieceResolver {
     /** Re-checks colours already on screen, for a cube that was edited or read wrongly earlier. */
     fun repair(cube: Cube): ScanResult {
         val samples = (0 until 6 * cube.n * cube.n).map { ColourResolver.nominal(cube.colourAt(it)) }
-        // Trust the painted centres only when they are six different colours: a mis-painted centre
-        // would otherwise be locked in and the cube could never be fixed.
+        if (cube.n != 3) return resolve(cube.n, samples)
+        // A 3×3's centres anchor everything else, so they must be a way a real cube can be held.
+        // When the painted ones aren't (a centre painted the wrong colour, or two swapped), try the
+        // real arrangements closest to them and keep the best real cube.
+        fun anchorsOf(c: List<Colour>) = (0 until 6).associate { f -> f * 9 + 4 to c[f] }
         val centres = (0 until 6).map { f -> cube.colourAt(f * 9 + 4) }
-        val anchors = if (cube.n == 3 && centres.toSet().size == 6) (0 until 6).associate { f -> f * 9 + 4 to centres[f] } else emptyMap()
-        return resolve(cube.n, samples, anchors)
+        if (centres in realCentres) return resolve(3, samples, anchorsOf(centres))
+        val closest = realCentres.groupBy { r -> r.indices.count { r[it] == centres[it] } }.maxBy { it.key }.value
+        // Repaint the centres to each candidate too, so the colour counts stay consistent.
+        return closest.map { real ->
+            val repainted = samples.toMutableList().also { list -> for (f in 0 until 6) list[f * 9 + 4] = ColourResolver.nominal(real[f]) }
+            val moved = (0 until 6).count { real[it] != centres[it] }
+            val changedCentres = (0 until 6).filter { real[it] != centres[it] }.map { Face.entries[it] to 4 }
+            // Changed centres count as corrections and are dashed on screen for checking.
+            resolve(3, repainted, anchorsOf(real)).let { r -> r.copy(corrected = r.corrected + moved, unsure = r.unsure + changedCentres) }
+        }
+            .minWith(compareBy<ScanResult>({ !it.valid }, { it.corrected }))
+    }
+
+    /** The 24 ways a real 3×3's centres can sit: every whole-cube turn of the standard colours. */
+    internal val realCentres: Set<List<Colour>> by lazy {
+        val turns = parseAlgorithm("x y z")
+        val seen = LinkedHashSet<List<Colour>>()
+        val queue = ArrayDeque(listOf(Cube.solved(3, Cube.SCAN_FRAME)))
+        while (queue.isNotEmpty()) {
+            val c = queue.removeFirst()
+            val centres = (0 until 6).map { f -> c.colourAt(f * 9 + 4) }
+            if (!seen.add(centres)) continue
+            for (t in turns) queue.addLast(c.copy().apply(listOf(t)))
+        }
+        seen
     }
 
     private class Candidate(val map: IntArray, val turns: Map<Face, Int>, val quick: Double)

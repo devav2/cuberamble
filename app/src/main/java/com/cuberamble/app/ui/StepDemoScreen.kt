@@ -109,8 +109,9 @@ fun StepDemoScreen(model: AppModel, startSize: Int, startStep: Int) {
     val spin = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val sounds = rememberTurnSounds()
-    val job = remember { arrayOfNulls<Job>(1) }
-    val looping = remember { booleanArrayOf(false) }
+    // Autoplay and a single Step tap each keep their own job, so both can always be cancelled.
+    val auto = remember { arrayOfNulls<Job>(1) }
+    val single = remember { arrayOfNulls<Job>(1) }
 
     val step = steps[stepIdx.coerceIn(0, steps.lastIndex)]
     val case = step.cases[caseIdx.coerceIn(0, step.cases.lastIndex)]
@@ -122,7 +123,17 @@ fun StepDemoScreen(model: AppModel, startSize: Int, startStep: Int) {
     val last = stepIdx == steps.lastIndex
     val next = moves.getOrNull(played)
 
-    fun busy() = job[0]?.isActive == true
+    fun autoRunning() = auto[0]?.isActive == true
+    fun stepRunning() = single[0]?.isActive == true
+
+    /** Stops autoplay and any queued or running step, and settles the layer. */
+    fun cancelAll() {
+        auto[0]?.cancel(); auto[0] = null
+        single[0]?.cancel(); single[0] = null
+        playing = false
+        turning = null
+        scope.launch { spin.snapTo(0f) }
+    }
 
     suspend fun turn(m: Move) {
         if (model.turnSounds) sounds?.click()
@@ -149,23 +160,22 @@ fun StepDemoScreen(model: AppModel, startSize: Int, startStep: Int) {
         spin.snapTo(0f)
     }
 
-    fun launchTurn(block: suspend () -> Unit) {
-        val running = job[0]
-        // A single move already turning: ignore extra taps. Autoplay finishing its turn: wait for
-        // that turn, then do this move, so a Step tap while playing pauses and still steps.
-        if (running?.isActive == true && !looping[0]) return
-        job[0] = scope.launch {
-            running?.join()
+    /**
+     * One Step back or forward. While autoplay is playing it pauses, waits for its turn to finish,
+     * then steps. Only one step is ever queued: extra taps while one is pending are ignored.
+     */
+    fun stepOnce(block: suspend () -> Unit) {
+        if (stepRunning()) return
+        playing = false
+        val playingJob = auto[0]
+        single[0] = scope.launch {
+            playingJob?.join()
             block()
         }
     }
 
     fun load(size: Int, newStep: Int, newCase: Int = 0) {
-        job[0]?.cancel()
-        job[0] = null
-        playing = false
-        turning = null
-        scope.launch { spin.snapTo(0f) }
+        cancelAll()
         n = size
         val list = StepDemos.forSize(size)
         stepIdx = newStep.coerceIn(0, list.lastIndex)
@@ -176,19 +186,20 @@ fun StepDemoScreen(model: AppModel, startSize: Int, startStep: Int) {
 
     fun playOrPause() {
         if (playing) { playing = false; return }
-        // A pause lands between moves: if the last turn is still finishing, carry straight on.
-        if (busy()) { if (looping[0]) playing = true; return }
+        // A step is queued or turning: let it finish rather than racing it.
+        if (stepRunning()) return
+        // Paused but the last turn is still finishing: carry straight on.
+        if (autoRunning()) { playing = true; return }
         if (played >= moves.size) played = 0
         playing = true
-        launchTurn {
-            looping[0] = true
+        auto[0] = scope.launch {
             try {
                 while (playing && forward()) {
                     if (playing && played < moves.size) delay(DemoSpeed.restMs(model.demoSpeed))
                 }
             } finally {
-                looping[0] = false
-                playing = false
+                // A cancelled run finishing late must not stop a newer one.
+                if (auto[0] === coroutineContext[Job]) playing = false
             }
         }
     }
@@ -279,9 +290,9 @@ fun StepDemoScreen(model: AppModel, startSize: Int, startStep: Int) {
                     canForward = DemoRules.canStepForward(played, moves.size),
                     speed = model.demoSpeed,
                     onReset = { load(n, stepIdx, caseIdx) },
-                    onBack = { playing = false; launchTurn { backward() } },
+                    onBack = { stepOnce { backward() } },
                     onPlay = { playOrPause() },
-                    onForward = { playing = false; launchTurn { forward() } },
+                    onForward = { stepOnce { forward() } },
                     onSpeed = { model.chooseDemoSpeed(it) },
                 )
                 // The guide.
@@ -350,8 +361,7 @@ fun StepDemoScreen(model: AppModel, startSize: Int, startStep: Int) {
                                 moves.forEachIndexed { i, m ->
                                     val state = when { i == played -> 2; i < played -> 1; else -> 0 }
                                     MoveTile(m.notationFor(n), state, m.plain.words) {
-                                        job[0]?.cancel(); job[0] = null; playing = false; turning = null
-                                        scope.launch { spin.snapTo(0f) }
+                                        cancelAll()
                                         played = i
                                     }
                                 }
