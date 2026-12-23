@@ -1,5 +1,7 @@
 package com.cuberamble.app.ui
 
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -136,10 +138,16 @@ fun JourneyScreen(model: AppModel, trip: Trip) {
     var below by remember(trip) { mutableStateOf(trip.labelled && bottomHomes) }
     val next = trip.moves.getOrNull(step)
 
-    suspend fun advance() {
-        val m = trip.moves.getOrNull(step) ?: return
+    // Claim the next move at once, so a second tap or Play during a Next turn can't start another.
+    fun claim(): Move? {
+        if (turning != null) return null
+        val m = trip.moves.getOrNull(step) ?: return null
+        turning = m
+        return m
+    }
+
+    suspend fun advance(m: Move) {
         try {
-            turning = m
             spin.snapTo(0f)
             spin.animateTo(1f, tween(model.pace.turnMs, easing = FastOutSlowInEasing))
             step += 1
@@ -152,8 +160,11 @@ fun JourneyScreen(model: AppModel, trip: Trip) {
     LaunchedEffect(playing) {
         while (playing && step < total) {
             delay(model.pace.lookMs)
-            if (!playing) break
-            advance()
+            // A turn started with Next may still be running: let it finish first.
+            snapshotFlow { turning }.first { it == null }
+            if (!playing || step >= total) break
+            val m = claim() ?: break
+            advance(m)
             delay(model.pace.settleMs)
         }
         playing = false
@@ -271,7 +282,7 @@ fun JourneyScreen(model: AppModel, trip: Trip) {
                 playing = !playing
             }
             RoundButton(Glyph.Forward, "Next turn", 56, false) {
-                if (turning == null && !done) { playing = false; scope.launch { advance() } }
+                if (!done) { playing = false; claim()?.let { m -> scope.launch { advance(m) } } }
             }
         }
     }

@@ -111,7 +111,7 @@ no other side is left, and SHALL only offer Check colours once all six sides are
 #### Scenario: A mis-painted centre can be fixed
 - **WHEN** a 3×3 centre was painted the colour of another centre and "Fix it for me" is tapped
 - **THEN** a real cube is found with that centre corrected
-- **Test:** `FixesTest.repairFixesAMispaintedCentre`
+- **Test:** `FixesTest.repairFixesAMispaintedCentre`, `FixesTest.repairFixesSwappedCentres`, `FixesTest.repairWorksOnEveryCubeSize`
 
 #### Scenario: Camera and screen changes are safe
 - **WHEN** the scan screen closes before the camera is ready, the front camera is used, or Back is pressed while a scan is being read

@@ -131,6 +131,8 @@ object PieceMover {
         fun dfs(pos: IntArray, depth: Int, limit: Int, last: Int): Boolean {
             val est = h(pos)
             if (est == 0 && (accept == null || accept(path.take(depth).map { s.moves[it] }))) { found = depth; return true }
+            // At the depth limit with every piece home but a 4×4 centre disturbed: nothing deeper this round.
+            if (depth >= limit) return false
             if (depth + est > limit) return false
             if ((++nodes and 1023L) == 0L && System.nanoTime() > deadline) timedOut = true
             if (timedOut) return false
@@ -257,7 +259,8 @@ object PieceMover {
             pieceName = names.joinToString(" and the "),
             start = cube.copy(), moves = simple, from = pieces, home = home, labelled = true, names = names,
         )
-        val keptPieces = kept.map { Cube.geometry(n)[it].position.toList() }.toSet().size
-        return MovePlan.Found(trip, kept.size, keptPieces)
+        // Finished 4×4 centres were kept too; each centre sticker is a piece of its own.
+        val keptPieces = kept.map { Cube.geometry(n)[it].position.toList() }.toSet().size + centres.size
+        return MovePlan.Found(trip, kept.size + centres.size, keptPieces)
     }
 }

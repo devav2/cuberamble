@@ -291,7 +291,14 @@ private fun LockedFace(n: Int, colours: List<Colour?>) {
 private fun CameraFeed(n: Int, torch: Boolean, onUnavailable: () -> Unit, onCells: (List<CellSample>) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
-    val view = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
+    // TextureView-backed, so the flip below that undoes the front camera's mirror actually applies:
+    // the default SurfaceView draws on its own layer and ignores Compose transforms.
+    val view = remember {
+        PreviewView(context).apply {
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+        }
+    }
     var camera by remember { mutableStateOf<Camera?>(null) }
     // The front camera's preview is drawn mirrored like a selfie, but the frames we read are not.
     // Undo the mirror so the cube on screen, the live dots and the saved side all match.

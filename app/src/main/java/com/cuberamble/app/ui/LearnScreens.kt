@@ -180,9 +180,10 @@ fun LessonScreen(model: AppModel, lesson: LessonData) {
     fun advance() {
         val m = moves.getOrNull(step) ?: return
         if (turning != null) return
+        // Set before launching, so a second tap in the same frame sees the turn under way.
+        turning = m
         scope.launch {
             try {
-                turning = m
                 spin.snapTo(0f)
                 spin.animateTo(1f, tween(model.pace.turnMs, easing = FastOutSlowInEasing))
                 step += 1

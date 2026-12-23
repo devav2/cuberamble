@@ -275,7 +275,8 @@ class CubeRenderer : GLSurfaceView.Renderer {
                 put(t1, face, 0f, 6f); put(t3, face, 0f, 6f); put(t4, face, 0f, 6f)
                 // One chevron per piece, pointing along the turn; a half turn (R2) gets a double
                 // chevron, two smaller ones nose to tail, so it reads differently from R.
-                val marks = if (spec.twice) listOf(-0.26f * PIECE, 0.26f * PIECE) else listOf(0f)
+                // Pair spacing 0.34 of a piece, gap to the next pair 0.66, so each pair reads as one.
+                val marks = if (spec.twice) listOf(-0.17f * PIECE, 0.17f * PIECE) else listOf(0f)
                 val size = if (spec.twice) 0.74f else 1f
                 for (i in 0 until n) for (shiftBy in marks) {
                     val base = (i - (n - 1) / 2f) * PIECE + shiftBy

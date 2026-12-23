@@ -22,6 +22,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,6 +102,8 @@ fun CubeCanvas(
     val dragYaw = remember { Animatable(0f) }
     val dragPitch = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
+    // The touch layer starts once; read the latest tap handler through this.
+    val currentOnTap by rememberUpdatedState(onTap)
     suspend fun settleDrag() {
         delay(1200)
         kotlinx.coroutines.coroutineScope {
@@ -230,7 +233,7 @@ fun CubeCanvas(
                     }
                 }
                 .pointerInput(Unit) {
-                    detectTapGestures(onTap = { onTap?.invoke() }, onDoubleTap = {
+                    detectTapGestures(onTap = { currentOnTap?.invoke() }, onDoubleTap = {
                         returnJob[0]?.cancel()
                         scope.launch { dragYaw.animateTo(0f, tween(400)) }
                         scope.launch { dragPitch.animateTo(0f, tween(400)) }
