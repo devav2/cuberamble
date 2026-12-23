@@ -1,0 +1,29 @@
+schema: spec-driven
+context: |
+  Cuberamble is an Android app that reads a Rubik's cube (2×2, 3×3, 4×4) by camera or by hand,
+  solves it, plays the solution on a 3D cube, teaches beginners and trains speedcubers.
+
+  Tech stack:
+  - Kotlin 2.0, Jetpack Compose (Material 3), CameraX, OpenGL ES 2 for the 3D cube.
+  - Android Gradle Plugin 8.7, compileSdk 35, minSdk 26, Java 17 bytecode, Gradle daemon on JDK 21.
+  - Two modules: `engine` (pure Kotlin/JVM: cube model, solvers, scanning maths, algorithms,
+    timer maths) and `app` (Android UI, camera, rendering).
+
+  Testing:
+  - JUnit 4. Engine tests in engine/src/test/kotlin, app logic tests in app/src/test/java.
+  - Run everything with: ./gradlew :engine:test :app:testDebugUnitTest
+  - Behaviour that decides something lives in plain Kotlin (no Android types) so it can be unit
+    tested: engine classes, and app objects such as CameraGate, ViewRules, ArrowScale,
+    PlayerRules, Pace, Guide and DrillSession. Compose screens only display and wire these up.
+
+  Conventions:
+  - Cube colours: white top / green front for scrambles; yellow top / green front for solving
+    and algorithm cases. Sticker storage order is U R F D L B.
+  - User-facing text is plain language: "Turn the top layer to the left", not only notation.
+  - Algorithms are never trusted from memory: every algorithm case is checked by tests.
+rules:
+  specs:
+    - Every scenario names the test that proves it, as "Test: Class.method".
+    - Scenarios that can only be checked on a device say "Check: on device" and why.
+  tasks:
+    - A task that changes behaviour adds or updates the test named in its scenario.
